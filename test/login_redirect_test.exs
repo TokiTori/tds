@@ -15,10 +15,20 @@ defmodule LoginRedirectTest do
     {:ok, port} = :inet.port(listener)
     :ok = :gen_tcp.close(listener)
 
-    state = %Tds.Protocol{opts: [hostname: "gateway.invalid", ssl: false, timeout: 1_000]}
+    {:ok, gateway} = :gen_tcp.listen(0, [])
+    {:ok, gateway_port} = :inet.port(gateway)
+    {:ok, gateway_sock} = :gen_tcp.connect(~c"127.0.0.1", gateway_port, [])
+
+    state = %Tds.Protocol{
+      sock: {:gen_tcp, gateway_sock},
+      opts: [hostname: "127.0.0.1", port: gateway_port, ssl: false, timeout: 1_000]
+    }
+
     redirect = msg_loginack(redirect: %{hostname: "127.0.0.1", port: port})
 
     assert {:error, %Tds.Error{message: "tcp connect: econnrefused"}, ^state} =
              Tds.Protocol.message(:login, redirect, state)
+
+    :gen_tcp.close(gateway)
   end
 end
